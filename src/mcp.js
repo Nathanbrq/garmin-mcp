@@ -13,7 +13,8 @@ const workout = {
     type: 'string',
     description:
       'Séance au format texte Intervals.icu, une étape par ligne. "m" = minutes, "s" = secondes, ' +
-      '"km" ou "mtr" = distance. Exemple :\nWarmup\n- 15m Z2 HR\n\n6x\n- 1km 4:15/km Pace\n- 2m Z1 HR\n\nCooldown\n- 10m Z1 HR',
+      '"km" ou "mtr" = distance. Vélo (home trainer, MyWhoosh) : cibles de puissance en % de FTP ou en watts, ' +
+      'ex. "- 8m 95% 90rpm" ou "- 5m 220w". Exemple course :\nWarmup\n- 15m Z2 HR\n\n6x\n- 1km 4:15/km Pace\n- 2m Z1 HR\n\nCooldown\n- 10m Z1 HR',
   },
 };
 const schema = (properties, required) => ({ type: 'object', properties, required, additionalProperties: false });
@@ -92,6 +93,13 @@ const tools = [
     inputSchema: schema({ days: { type: 'integer', minimum: 7, maximum: 730 } }, []),
     annotations: read,
     run: (env, a) => api(env, `/pace-curves?type=Run&curves=${Number.isInteger(a.days) ? a.days : 90}d`),
+  },
+  {
+    name: 'get_power_curve',
+    description: 'Meilleures puissances à vélo par durée, home trainer compris.',
+    inputSchema: schema({ days: { type: 'integer', minimum: 7, maximum: 730 } }, []),
+    annotations: read,
+    run: (env, a) => api(env, `/power-curves?type=Ride&curves=${Number.isInteger(a.days) ? a.days : 90}d`),
   },
   {
     name: 'get_planned',
