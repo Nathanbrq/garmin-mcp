@@ -49,7 +49,7 @@ async function api(env, path, method = 'GET', body) {
 
 // Enlève les champs vides pour raccourcir les réponses.
 const compact = (v) =>
-  JSON.stringify(v, (_, x) => (x === null || (Array.isArray(x) && x.length === 0) ? undefined : x));
+  JSON.stringify(v, (k, x) => (k && (x === null || (Array.isArray(x) && x.length === 0)) ? undefined : x)) ?? 'null';
 
 const event = (a) => ({
   category: 'WORKOUT',
