@@ -51,8 +51,8 @@ async function api(env, path, method = 'GET', body) {
 const compact = (v) =>
   JSON.stringify(v, (k, x) => (k && (x === null || (Array.isArray(x) && x.length === 0)) ? undefined : x)) ?? 'null';
 
-const event = (a) => ({
-  category: 'WORKOUT',
+const event = (a, category = 'WORKOUT') => ({
+  category,
   start_date_local: `${checkDate(a.date)}T00:00:00`,
   type: a.sport,
   name: a.name,
@@ -61,7 +61,9 @@ const event = (a) => ({
 
 async function onlyWorkout(env, id) {
   const found = await api(env, `/events/${eventId(id)}`);
-  if (found.category !== 'WORKOUT') throw new Error("Cet événement n'est pas une séance : je n'y touche pas.");
+  if (!['WORKOUT', 'RACE_A', 'RACE_B', 'RACE_C'].includes(found.category)) {
+    throw new Error("Cet événement n'est ni une séance ni une course : je n'y touche pas.");
+  }
   return found;
 }
 
@@ -116,18 +118,30 @@ const tools = [
     run: (env, a) => api(env, '/events', 'POST', event(a)),
   },
   {
+    name: 'create_race',
+    description:
+      'Ajoute une course au calendrier avec sa priorité : A (objectif principal), B (importante) ou C (préparation). ' +
+      'steps décrit la distance et la cible, ex. "- 21.1km 3:47/km Pace".',
+    inputSchema: schema({ ...workout, priority: { type: 'string', enum: ['A', 'B', 'C'] } }, ['date', 'name', 'sport', 'steps', 'priority']),
+    annotations: { readOnlyHint: false, destructiveHint: false },
+    run: (env, a) => {
+      if (!['A', 'B', 'C'].includes(a.priority)) throw new Error('Priorité attendue : A, B ou C');
+      return api(env, '/events', 'POST', event(a, `RACE_${a.priority}`));
+    },
+  },
+  {
     name: 'update_workout',
-    description: 'Remplace une séance prévue.',
+    description: 'Remplace une séance ou une course prévue (la catégorie est conservée).',
     inputSchema: schema({ id: { type: 'integer' }, ...workout }, ['id', 'date', 'name', 'sport', 'steps']),
     annotations: { readOnlyHint: false, destructiveHint: true },
     run: async (env, a) => {
-      await onlyWorkout(env, a.id);
-      return api(env, `/events/${a.id}`, 'PUT', event(a));
+      const { category } = await onlyWorkout(env, a.id);
+      return api(env, `/events/${a.id}`, 'PUT', event(a, category));
     },
   },
   {
     name: 'delete_workout',
-    description: 'Supprime une séance prévue.',
+    description: 'Supprime une séance ou une course prévue.',
     inputSchema: schema({ id: { type: 'integer' } }, ['id']),
     annotations: { readOnlyHint: false, destructiveHint: true },
     run: async (env, a) => {
