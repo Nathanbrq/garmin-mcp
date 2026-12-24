@@ -1,4 +1,6 @@
 // Stateless MCP server (Streamable HTTP, JSON responses) on top of the Intervals.icu API.
+import * as format from './format.js';
+
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 const range = {
@@ -35,9 +37,12 @@ function eventId(v) {
   return v;
 }
 
-async function api(env, path, method = 'GET', body) {
+const api = (env, path, method, body) =>
+  call(env, `/athlete/${encodeURIComponent(env.INTERVALS_ATHLETE_ID)}${path}`, method, body);
+
+async function call(env, path, method = 'GET', body) {
   const base = env.INTERVALS_BASE || 'https://intervals.icu';
-  const res = await fetch(`${base}/api/v1/athlete/${encodeURIComponent(env.INTERVALS_ATHLETE_ID)}${path}`, {
+  const res = await fetch(`${base}/api/v1${path}`, {
     method,
     headers: {
       Authorization: `Basic ${btoa(`API_KEY:${env.INTERVALS_API_KEY}`)}`,
@@ -73,45 +78,55 @@ async function onlyWorkout(env, id) {
 const tools = [
   {
     name: 'get_profile',
-    description: 'Athlete profile: thresholds, pace and heart rate zones.',
+    description: 'Athlete profile: age, weight, thresholds, pace and heart rate zones.',
     inputSchema: schema({}, []),
     annotations: read,
-    run: (env) => api(env, ''),
+    run: async (env) => format.profile(await api(env, '')),
   },
   {
     name: 'get_activities',
-    description: 'Completed activities over a period.',
+    description: 'Completed activities over a period (summary). Use get_activity_detail for reps.',
     inputSchema: schema(range, ['oldest', 'newest']),
     annotations: read,
-    run: (env, a) => api(env, `/activities?${period(a)}`),
+    run: async (env, a) => format.activities(await api(env, `/activities?${period(a)}`)),
+  },
+  {
+    name: 'get_activity_detail',
+    description: 'One activity with its intervals (pace, heart rate, power per rep). id comes from get_activities.',
+    inputSchema: schema({ id: { type: 'string' } }, ['id']),
+    annotations: read,
+    run: async (env, a) => {
+      if (!/^i?\d+$/.test(a.id ?? '')) throw new Error('Invalid activity id');
+      return format.activity(await call(env, `/activity/${a.id}?intervals=true`));
+    },
   },
   {
     name: 'get_wellness',
     description: 'Daily data: sleep, HRV, resting HR, fitness (ctl) and fatigue (atl).',
     inputSchema: schema(range, ['oldest', 'newest']),
     annotations: read,
-    run: (env, a) => api(env, `/wellness?${period(a)}`),
+    run: async (env, a) => format.wellness(await api(env, `/wellness?${period(a)}`)),
   },
   {
     name: 'get_best_efforts',
     description: 'Best running paces per distance, to estimate race times.',
     inputSchema: schema({ days: { type: 'integer', minimum: 7, maximum: 730 } }, []),
     annotations: read,
-    run: (env, a) => api(env, `/pace-curves?type=Run&curves=${Number.isInteger(a.days) ? a.days : 90}d`),
+    run: async (env, a) => format.paces(await api(env, `/pace-curves?type=Run&curves=${Number.isInteger(a.days) ? a.days : 90}d`)),
   },
   {
     name: 'get_power_curve',
     description: 'Best cycling power per duration, indoor rides included.',
     inputSchema: schema({ days: { type: 'integer', minimum: 7, maximum: 730 } }, []),
     annotations: read,
-    run: (env, a) => api(env, `/power-curves?type=Ride&curves=${Number.isInteger(a.days) ? a.days : 90}d`),
+    run: async (env, a) => format.powers(await api(env, `/power-curves?type=Ride&curves=${Number.isInteger(a.days) ? a.days : 90}d`)),
   },
   {
     name: 'get_planned',
     description: 'Planned workouts and races in the calendar.',
     inputSchema: schema(range, ['oldest', 'newest']),
     annotations: read,
-    run: (env, a) => api(env, `/events?${period(a)}`),
+    run: async (env, a) => format.events(await api(env, `/events?${period(a)}`)),
   },
   {
     name: 'create_workout',
@@ -120,7 +135,7 @@ const tools = [
     annotations: { readOnlyHint: false, destructiveHint: false },
     run: (env, a) => {
       if (a.sport === 'Triathlon') throw new Error('Triathlon: use create_race');
-      return api(env, '/events', 'POST', event(a));
+      return api(env, '/events', 'POST', event(a)).then(format.event);
     },
   },
   {
@@ -132,7 +147,7 @@ const tools = [
     annotations: { readOnlyHint: false, destructiveHint: false },
     run: (env, a) => {
       if (!['A', 'B', 'C'].includes(a.priority)) throw new Error('Priority must be A, B or C');
-      return api(env, '/events', 'POST', event(a, `RACE_${a.priority}`));
+      return api(env, '/events', 'POST', event(a, `RACE_${a.priority}`)).then(format.event);
     },
   },
   {
@@ -143,7 +158,7 @@ const tools = [
     run: async (env, a) => {
       const { category } = await onlyWorkout(env, a.id);
       if (a.sport === 'Triathlon' && category === 'WORKOUT') throw new Error('Triathlon is only valid for races');
-      return api(env, `/events/${a.id}`, 'PUT', event(a, category));
+      return api(env, `/events/${a.id}`, 'PUT', event(a, category)).then(format.event);
     },
   },
   {
@@ -177,7 +192,7 @@ export async function handleMcp(request, env) {
     return reply({
       protocolVersion: VERSIONS.includes(params.protocolVersion) ? params.protocolVersion : VERSIONS[0],
       capabilities: { tools: {} },
-      serverInfo: { name: 'garmin-intervals', version: '1.0.0' },
+      serverInfo: { name: 'garmin-intervals', version: '1.1.0' },
     });
   }
   if (method === 'ping') return reply({});

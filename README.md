@@ -11,7 +11,7 @@ A personal MCP connector to talk about your training with Claude.
 Everyone deploys **their own copy**, with their own keys. No data goes through the author.
 
 ## What it does
-- Read: profile, activities, wellness (sleep, HRV, training load), best paces and power, calendar.
+- Read: profile, activities and their intervals, wellness (sleep, HRV, training load), best paces and power, calendar.
 - Write: create, replace and delete workouts (run, bike, swim, strength) and races (priority A, B, C, triathlon included).
 
 ## Requirements
@@ -75,7 +75,7 @@ One-off questions work too: "How tired am I today?", "What time can I expect at 
 ## Updating
 Your copy does not update by itself. To get the latest code, open the **Actions** tab of your repository,
 choose **Sync upstream** and click **Run workflow** (GitHub only). It replaces `src/`, `test/` and the
-`package` files, so your own changes there are lost. Your `wrangler.jsonc` and secrets are kept.
+`package` files (after running the tests), so your own changes there are lost. Your `wrangler.jsonc` and secrets are kept.
 If the workflow is missing, copy `.github/workflows/sync-upstream.yml` from this repository into yours.
 
 ## Development

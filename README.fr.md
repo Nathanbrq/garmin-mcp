@@ -11,7 +11,7 @@ Connecteur MCP personnel pour parler de son entraînement avec Claude.
 Chacun déploie **sa propre copie**, avec ses propres clés. Aucune donnée ne passe par l'auteur.
 
 ## Ce que ça fait
-- Lecture : profil, activités, bien-être (sommeil, VFC, charge), meilleures allures et puissances, calendrier.
+- Lecture : profil, activités et leurs intervalles, bien-être (sommeil, VFC, charge), meilleures allures et puissances, calendrier.
 - Écriture : créer, remplacer, supprimer une séance (course à pied, vélo, natation, musculation) ou une course (priorité A, B, C, triathlon compris).
 
 ## Prérequis
@@ -75,7 +75,7 @@ prochaine course ? », « Planifie ma semaine et montre-la-moi avant de l'ajoute
 ## Mise à jour
 Votre copie ne se met pas à jour toute seule. Pour récupérer la dernière version, ouvrez l'onglet **Actions**
 de votre dépôt, choisissez **Sync upstream** puis **Run workflow** (GitHub uniquement). Cela remplace `src/`,
-`test/` et les fichiers `package` : vos modifications à ces endroits sont perdues. Votre `wrangler.jsonc` et
+`test/` et les fichiers `package` (après les tests) : vos modifications à ces endroits sont perdues. Votre `wrangler.jsonc` et
 vos secrets sont conservés. Si le workflow est absent, copiez `.github/workflows/sync-upstream.yml` de ce
 dépôt dans le vôtre.
 

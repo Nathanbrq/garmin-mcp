@@ -21,9 +21,15 @@ jobs:
           rm -rf src test
           cp -R "$up/src" "$up/test" .
           cp "$up/package.json" "$up/package-lock.json" .
+          cp "$up/CHANGELOG.md" .
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test the new version before keeping it
+        run: npm ci && npm test
       - name: Commit and push if something changed
         run: |
-          git add -A src test package.json package-lock.json
+          git add -A src test package.json package-lock.json CHANGELOG.md
           if git diff --cached --quiet; then echo "Already up to date."; exit 0; fi
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Sync upstream"
           git push

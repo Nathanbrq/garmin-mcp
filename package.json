@@ -1,6 +1,6 @@
 {
   "name": "garmin-mcp",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Personal MCP connector between Claude and Intervals.icu (Garmin, MyWhoosh)",
   "scripts": {
     "dev": "wrangler dev",
