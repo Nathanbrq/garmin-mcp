@@ -11,6 +11,10 @@ const calls = [];
 function reply(url) {
   if (url.includes('/events?')) return [];
   if (url.endsWith('/events/7')) return { id: 7, category: 'NOTE' };
+  if (url.endsWith('/events/8')) return { id: 8, category: 'WORKOUT', start_date_local: '2026-12-28T00:00:00', end_date_local: '2026-12-29T00:00:00' };
+  if (url.includes('/sport-settings/')) return { ftp: 260, threshold_pace: 4 };
+  if (url.includes('/wellness/')) return { id: '2026-12-24', comments: 'old' };
+  if (url.endsWith('/activity/i42')) return { id: 'i42', description: 'before' };
   if (url.includes('/wellness')) return [{ id: '2026-12-22', hrv: 55, empty: null, updated: 'x', sportInfo: [{ type: 'Ride', eftp: 225.3 }] }];
   if (url.includes('/activity/')) return { id: 'i42', secret: 'x', icu_intervals: [{ type: 'WORK', distance: 1000, average_heartrate: 180, start_index: 3 }] };
   if (url.includes('/pace-curves')) return { list: [{ label: '90 days', distance: [50, 1000, 1200], values: [8, 205, 260], activity_id: ['a', 'a', 'a'] }], activities: { a: { start_date_local: '2026-12-01T10:00:00' } } };
@@ -69,7 +73,7 @@ try {
     headers: { Authorization: `Bearer ${tok.access_token}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }) })).json();
   assert.equal((await rpc('initialize', { protocolVersion: '2025-06-18' })).result.protocolVersion, '2025-06-18');
-  assert.equal((await rpc('tools/list')).result.tools.length, 11);
+  assert.equal((await rpc('tools/list')).result.tools.length, 16);
   const call = async (name, args) => (await rpc('tools/call', { name, arguments: args })).result;
   assert.equal((await call('get_wellness', { oldest: '2026-12-01', newest: '2026-12-22' })).content[0].text, '[{"id":"2026-12-22","hrv":55,"ride_eftp":225}]');
   assert.equal((await call('get_profile', {})).content[0].text,
@@ -95,6 +99,24 @@ try {
   assert.equal((await call('delete_workout', { id: 7 })).isError, true);
   assert.ok(!calls.some((c) => c.method === 'DELETE'));
   assert.equal((await call('get_activities', { oldest: 'x', newest: 'y' })).isError, true);
+  const sent = () => JSON.parse(calls.at(-1).body);
+  await call('move_workout', { id: 8, date: '2026-12-31' });
+  assert.deepEqual(sent(), { start_date_local: '2026-12-31T00:00:00', end_date_local: '2027-01-01T00:00:00' });
+  await call('log_activity_feedback', { id: 'i42', rpe: 7, feel: 2, note: 'calf' });
+  assert.deepEqual(sent(), { icu_rpe: 7, feel: 2, description: 'before\ncalf' });
+  await call('log_wellness', { date: '2026-12-24', soreness: 3, comment: 'left calf' });
+  assert.deepEqual(sent(), { soreness: 3, comments: 'old\nleft calf' });
+  await call('add_unavailability', { start: '2027-01-18', end: '2027-01-29', type: 'HOLIDAY', name: 'School' });
+  assert.equal(sent().end_date_local, '2027-01-30T00:00:00');
+  await call('update_threshold', { sport: 'Run', threshold_pace: '4:00' });
+  assert.ok(calls.at(-1).url.endsWith('/sport-settings/Run?recalcHrZones=false'));
+  assert.equal(sent().threshold_pace, 1000 / 240);
+  const writes = () => calls.filter((c) => c.method !== 'GET').length;
+  const n = writes();
+  assert.equal((await call('update_threshold', { sport: 'Ride', ftp: 2600 })).isError, true);
+  assert.equal((await call('log_wellness', { date: '2026-12-24', fatigue: 9 })).isError, true);
+  assert.equal((await call('move_workout', { id: 7, date: '2026-12-31' })).isError, true);
+  assert.equal(writes(), n);
   for (let i = 0; i < 4; i++) await submit('faux');
   assert.equal((await submit('faux')).status, 429);
   console.log('ALL TESTS PASSED');

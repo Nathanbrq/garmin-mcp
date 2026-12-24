@@ -31,7 +31,7 @@ const INTERVAL = ['type', 'label', 'distance', 'moving_time', 'elapsed_time', 'a
   'average_heartrate', 'max_heartrate', 'average_watts', 'weighted_average_watts', 'average_cadence',
   'intensity', 'zone', 'total_elevation_gain', 'decoupling'];
 
-const EVENT = ['id', 'start_date_local', 'category', 'type', 'name', 'description', 'distance', 'moving_time',
+const EVENT = ['id', 'start_date_local', 'end_date_local', 'category', 'type', 'name', 'description', 'distance', 'moving_time',
   'icu_training_load', 'paired_activity_id'];
 
 export const activities = list((a) => pick(a, ACTIVITY));
