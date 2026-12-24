@@ -17,6 +17,9 @@ const workout = {
       'ex. "- 8m 95% 90rpm" ou "- 5m 220w". Exemple course :\nWarmup\n- 15m Z2 HR\n\n6x\n- 1km 4:15/km Pace\n- 2m Z1 HR\n\nCooldown\n- 10m Z1 HR',
   },
 };
+// Intervals.icu refuse le type "Triathlon" : une course multisport est enregistrée en "Other".
+const raceSport = { type: 'string', enum: ['Run', 'Ride', 'Swim', 'Triathlon'], description: 'Sport' };
+
 const schema = (properties, required) => ({ type: 'object', properties, required, additionalProperties: false });
 const read = { readOnlyHint: true };
 
@@ -54,7 +57,7 @@ const compact = (v) =>
 const event = (a, category = 'WORKOUT') => ({
   category,
   start_date_local: `${checkDate(a.date)}T00:00:00`,
-  type: a.sport,
+  type: a.sport === 'Triathlon' ? 'Other' : a.sport,
   name: a.name,
   description: a.steps,
 });
@@ -115,14 +118,17 @@ const tools = [
     description: 'Crée une séance au calendrier ; Intervals.icu la transmet à Garmin.',
     inputSchema: schema(workout, ['date', 'name', 'sport', 'steps']),
     annotations: { readOnlyHint: false, destructiveHint: false },
-    run: (env, a) => api(env, '/events', 'POST', event(a)),
+    run: (env, a) => {
+      if (a.sport === 'Triathlon') throw new Error('Triathlon : utiliser create_race');
+      return api(env, '/events', 'POST', event(a));
+    },
   },
   {
     name: 'create_race',
     description:
       'Ajoute une course au calendrier avec sa priorité : A (objectif principal), B (importante) ou C (préparation). ' +
       'steps décrit la distance et la cible, ex. "- 21.1km 3:47/km Pace".',
-    inputSchema: schema({ ...workout, priority: { type: 'string', enum: ['A', 'B', 'C'] } }, ['date', 'name', 'sport', 'steps', 'priority']),
+    inputSchema: schema({ ...workout, sport: raceSport, priority: { type: 'string', enum: ['A', 'B', 'C'] } }, ['date', 'name', 'sport', 'steps', 'priority']),
     annotations: { readOnlyHint: false, destructiveHint: false },
     run: (env, a) => {
       if (!['A', 'B', 'C'].includes(a.priority)) throw new Error('Priorité attendue : A, B ou C');
@@ -132,10 +138,11 @@ const tools = [
   {
     name: 'update_workout',
     description: 'Remplace une séance ou une course prévue (la catégorie est conservée).',
-    inputSchema: schema({ id: { type: 'integer' }, ...workout }, ['id', 'date', 'name', 'sport', 'steps']),
+    inputSchema: schema({ id: { type: 'integer' }, ...workout, sport: raceSport }, ['id', 'date', 'name', 'sport', 'steps']),
     annotations: { readOnlyHint: false, destructiveHint: true },
     run: async (env, a) => {
       const { category } = await onlyWorkout(env, a.id);
+      if (a.sport === 'Triathlon' && category === 'WORKOUT') throw new Error('Triathlon : réservé aux courses');
       return api(env, `/events/${a.id}`, 'PUT', event(a, category));
     },
   },
