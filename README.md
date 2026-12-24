@@ -1,27 +1,54 @@
 # garmin-mcp
 
-Connecteur MCP personnel : Claude -> Cloudflare Worker -> Intervals.icu -> Garmin.
+**English** | [Français](README.fr.md)
 
-## Installation
-1. Dépôt GitHub **privé** contenant ces fichiers.
-2. Cloudflare > Workers & Pages > Create > Import a repository. Nom du Worker : `garmin-mcp`.
-   Commande de déploiement : `npx wrangler deploy`.
-3. Worker > Settings > Variables and Secrets, type **Secret** :
-   - `INTERVALS_API_KEY`
-   - `INTERVALS_ATHLETE_ID`
-   - `MCP_PASSWORD` (aléatoire, 20 caractères minimum)
-4. Claude > Réglages > Connecteurs > Ajouter un connecteur personnalisé :
-   `https://garmin-mcp.<sous-domaine>.workers.dev/mcp`
+A personal MCP connector to talk about your training with Claude.
 
-## Outils
-Lecture : profil, activités, bien-être, meilleures allures, calendrier.
-Écriture : créer, remplacer, supprimer une séance (catégorie WORKOUT uniquement).
+`Claude -> your Cloudflare Worker -> Intervals.icu -> Garmin / MyWhoosh`
 
-## Sécurité
-- Aucun secret dans le code : ils restent chez Cloudflare.
-- Seuls claude.ai et claude.com peuvent recevoir un jeton.
-- 5 mots de passe faux bloquent l'adresse IP pendant 15 minutes (limite approximative).
-- Pour couper l'accès : supprimer la clé API dans Intervals.icu.
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Nathanbrq/garmin-mcp)
 
-## Test local
-`npm install && npm test`
+Everyone deploys **their own copy**, with their own keys. No data goes through the author.
+
+## What it does
+- Read: profile, activities, wellness (sleep, HRV, training load), best paces and power, calendar.
+- Write: create, replace and delete workouts (run, bike, swim, strength) and races (priority A, B, C, triathlon included).
+
+## Requirements
+- An [Intervals.icu](https://intervals.icu) account linked to Garmin Connect (in Settings, enable
+  activity and wellness import, and tick **Upload planned workouts**).
+- Cloudflare and GitHub (or GitLab) accounts.
+- A Claude account that can add a custom connector.
+
+## Setup
+1. In Intervals.icu, Settings > **Developer Settings**: copy your API key and athlete ID.
+2. Click **Deploy to Cloudflare** and fill in:
+   | Secret | Value |
+   |---|---|
+   | `INTERVALS_API_KEY` | your API key |
+   | `INTERVALS_ATHLETE_ID` | your athlete ID |
+   | `MCP_PASSWORD` | a random password you make up (20 characters minimum) |
+3. Leave **Cloudflare Access disabled** (it would block Claude).
+4. In Claude: Settings > Connectors > Add custom connector:
+   `https://<worker-name>.<subdomain>.workers.dev/mcp` (OAuth, automatic client registration).
+5. Click **Connect** and enter `MCP_PASSWORD`.
+
+**MyWhoosh**: connect it to Intervals.icu; bike workouts show up in its calendar.
+
+## Security
+- No secrets in the code: they stay in Cloudflare. Never commit `.dev.vars`.
+- Only `claude.ai` and `claude.com` can receive a token.
+- 5 wrong passwords block the IP address for 15 minutes (approximate limit).
+- The API key gives access to your whole Intervals.icu account. To cut off access, regenerate it.
+
+## Updating
+The button creates an independent copy: later changes to this repository are not pulled automatically.
+
+## Development
+`npm install && npm test` (end-to-end test against a fake Intervals.icu).
+
+## Disclaimer
+Personal project, not affiliated with Garmin, Intervals.icu, MyWhoosh, Cloudflare or Anthropic, provided without warranty.
+AI analysis is not medical advice.
+
+[MIT](LICENSE) license.

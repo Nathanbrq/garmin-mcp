@@ -1,7 +1,7 @@
 {
   "name": "garmin-mcp",
   "version": "1.0.0",
-  "description": "",
+  "description": "Personal MCP connector between Claude and Intervals.icu (Garmin, MyWhoosh)",
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
@@ -9,14 +9,29 @@
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
+  "license": "MIT",
   "dependencies": {
     "@cloudflare/workers-oauth-provider": "^1.5.0"
   },
   "devDependencies": {
-    "typescript": "^7.1.2",
     "wrangler": "^4.176.2"
   },
   "private": true,
-  "type": "module"
+  "type": "module",
+  "cloudflare": {
+    "bindings": {
+      "INTERVALS_API_KEY": {
+        "description": "API key: intervals.icu > Settings > Developer Settings."
+      },
+      "INTERVALS_ATHLETE_ID": {
+        "description": "Athlete ID (e.g. i123456), same place."
+      },
+      "MCP_PASSWORD": {
+        "description": "A password you make up: random, 20 characters minimum (40 recommended)."
+      },
+      "OAUTH_KV": {
+        "description": "Stores OAuth connections, created automatically."
+      }
+    }
+  }
 }

@@ -1,37 +1,37 @@
-// Serveur MCP sans état (Streamable HTTP, réponses JSON) branché sur l'API Intervals.icu.
+// Stateless MCP server (Streamable HTTP, JSON responses) on top of the Intervals.icu API.
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 const range = {
-  oldest: { type: 'string', description: 'Date de début AAAA-MM-JJ' },
-  newest: { type: 'string', description: 'Date de fin AAAA-MM-JJ' },
+  oldest: { type: 'string', description: 'Start date YYYY-MM-DD' },
+  newest: { type: 'string', description: 'End date YYYY-MM-DD' },
 };
 const workout = {
-  date: { type: 'string', description: 'Date prévue AAAA-MM-JJ' },
-  name: { type: 'string', description: 'Nom de la séance' },
-  sport: { type: 'string', enum: ['Run', 'Ride', 'Swim', 'WeightTraining'], description: 'Sport (WeightTraining = musculation)' },
+  date: { type: 'string', description: 'Planned date YYYY-MM-DD' },
+  name: { type: 'string', description: 'Workout or race name' },
+  sport: { type: 'string', enum: ['Run', 'Ride', 'Swim', 'WeightTraining'], description: 'Sport (WeightTraining = strength session)' },
   steps: {
     type: 'string',
     description:
-      'Séance au format texte Intervals.icu, une étape par ligne. "m" = minutes, "s" = secondes, ' +
-      '"km" ou "mtr" = distance. Vélo (home trainer, MyWhoosh) : cibles de puissance en % de FTP ou en watts, ' +
-      'ex. "- 8m 95% 90rpm" ou "- 5m 220w". Exemple course :\nWarmup\n- 15m Z2 HR\n\n6x\n- 1km 4:15/km Pace\n- 2m Z1 HR\n\nCooldown\n- 10m Z1 HR',
+      'Workout in Intervals.icu text format, one step per line. "m" = minutes, "s" = seconds, ' +
+      '"km" or "mtr" = distance. Cycling (indoor trainer, MyWhoosh): power targets in % FTP or watts, ' +
+      'e.g. "- 8m 95% 90rpm" or "- 5m 220w". Running example:\nWarmup\n- 15m Z2 HR\n\n6x\n- 1km 4:15/km Pace\n- 2m Z1 HR\n\nCooldown\n- 10m Z1 HR',
   },
 };
-// Intervals.icu refuse le type "Triathlon" : une course multisport est enregistrée en "Other".
+// Intervals.icu rejects the "Triathlon" type: multisport races are stored as "Other".
 const raceSport = { type: 'string', enum: ['Run', 'Ride', 'Swim', 'Triathlon'], description: 'Sport' };
 
 const schema = (properties, required) => ({ type: 'object', properties, required, additionalProperties: false });
 const read = { readOnlyHint: true };
 
 function checkDate(v) {
-  if (!DATE.test(v ?? '')) throw new Error(`Date invalide : ${v} (format AAAA-MM-JJ)`);
+  if (!DATE.test(v ?? '')) throw new Error(`Invalid date: ${v} (expected YYYY-MM-DD)`);
   return v;
 }
 function period(a) {
   return `oldest=${checkDate(a.oldest)}&newest=${checkDate(a.newest)}`;
 }
 function eventId(v) {
-  if (!Number.isInteger(v) || v <= 0) throw new Error('id de séance invalide');
+  if (!Number.isInteger(v) || v <= 0) throw new Error('Invalid event id');
   return v;
 }
 
@@ -46,11 +46,11 @@ async function api(env, path, method = 'GET', body) {
     body: body && JSON.stringify(body),
   });
   const out = await res.text();
-  if (!res.ok) throw new Error(`Intervals.icu ${res.status} : ${out.slice(0, 300)}`);
+  if (!res.ok) throw new Error(`Intervals.icu ${res.status}: ${out.slice(0, 300)}`);
   return out ? JSON.parse(out) : { ok: true };
 }
 
-// Enlève les champs vides pour raccourcir les réponses.
+// Drop empty fields to keep responses short.
 const compact = (v) =>
   JSON.stringify(v, (k, x) => (k && (x === null || (Array.isArray(x) && x.length === 0)) ? undefined : x)) ?? 'null';
 
@@ -65,7 +65,7 @@ const event = (a, category = 'WORKOUT') => ({
 async function onlyWorkout(env, id) {
   const found = await api(env, `/events/${eventId(id)}`);
   if (!['WORKOUT', 'RACE_A', 'RACE_B', 'RACE_C'].includes(found.category)) {
-    throw new Error("Cet événement n'est ni une séance ni une course : je n'y touche pas.");
+    throw new Error("This event is neither a workout nor a race: leaving it untouched.");
   }
   return found;
 }
@@ -73,82 +73,82 @@ async function onlyWorkout(env, id) {
 const tools = [
   {
     name: 'get_profile',
-    description: "Profil de l'athlète : seuils, zones d'allure et de fréquence cardiaque.",
+    description: 'Athlete profile: thresholds, pace and heart rate zones.',
     inputSchema: schema({}, []),
     annotations: read,
     run: (env) => api(env, ''),
   },
   {
     name: 'get_activities',
-    description: 'Activités réalisées sur une période.',
+    description: 'Completed activities over a period.',
     inputSchema: schema(range, ['oldest', 'newest']),
     annotations: read,
     run: (env, a) => api(env, `/activities?${period(a)}`),
   },
   {
     name: 'get_wellness',
-    description: 'Données quotidiennes : sommeil, VFC, FC repos, forme (ctl) et fatigue (atl).',
+    description: 'Daily data: sleep, HRV, resting HR, fitness (ctl) and fatigue (atl).',
     inputSchema: schema(range, ['oldest', 'newest']),
     annotations: read,
     run: (env, a) => api(env, `/wellness?${period(a)}`),
   },
   {
     name: 'get_best_efforts',
-    description: "Meilleures allures en course par distance, pour estimer des chronos de course.",
+    description: 'Best running paces per distance, to estimate race times.',
     inputSchema: schema({ days: { type: 'integer', minimum: 7, maximum: 730 } }, []),
     annotations: read,
     run: (env, a) => api(env, `/pace-curves?type=Run&curves=${Number.isInteger(a.days) ? a.days : 90}d`),
   },
   {
     name: 'get_power_curve',
-    description: 'Meilleures puissances à vélo par durée, home trainer compris.',
+    description: 'Best cycling power per duration, indoor rides included.',
     inputSchema: schema({ days: { type: 'integer', minimum: 7, maximum: 730 } }, []),
     annotations: read,
     run: (env, a) => api(env, `/power-curves?type=Ride&curves=${Number.isInteger(a.days) ? a.days : 90}d`),
   },
   {
     name: 'get_planned',
-    description: 'Séances et courses prévues au calendrier.',
+    description: 'Planned workouts and races in the calendar.',
     inputSchema: schema(range, ['oldest', 'newest']),
     annotations: read,
     run: (env, a) => api(env, `/events?${period(a)}`),
   },
   {
     name: 'create_workout',
-    description: 'Crée une séance au calendrier ; Intervals.icu la transmet à Garmin.',
+    description: 'Create a planned workout; Intervals.icu forwards it to Garmin.',
     inputSchema: schema(workout, ['date', 'name', 'sport', 'steps']),
     annotations: { readOnlyHint: false, destructiveHint: false },
     run: (env, a) => {
-      if (a.sport === 'Triathlon') throw new Error('Triathlon : utiliser create_race');
+      if (a.sport === 'Triathlon') throw new Error('Triathlon: use create_race');
       return api(env, '/events', 'POST', event(a));
     },
   },
   {
     name: 'create_race',
     description:
-      'Ajoute une course au calendrier avec sa priorité : A (objectif principal), B (importante) ou C (préparation). ' +
-      'steps décrit la distance et la cible, ex. "- 21.1km 3:47/km Pace".',
+      'Add a race to the calendar with its priority: A (main goal), B (important) or C (tune-up). ' +
+      'steps describes distance and target, e.g. "- 21.1km 3:47/km Pace".',
     inputSchema: schema({ ...workout, sport: raceSport, priority: { type: 'string', enum: ['A', 'B', 'C'] } }, ['date', 'name', 'sport', 'steps', 'priority']),
     annotations: { readOnlyHint: false, destructiveHint: false },
     run: (env, a) => {
-      if (!['A', 'B', 'C'].includes(a.priority)) throw new Error('Priorité attendue : A, B ou C');
+      if (!['A', 'B', 'C'].includes(a.priority)) throw new Error('Priority must be A, B or C');
       return api(env, '/events', 'POST', event(a, `RACE_${a.priority}`));
     },
   },
   {
     name: 'update_workout',
-    description: 'Remplace une séance ou une course prévue (la catégorie est conservée).',
+    description: 'Replace a planned workout or race (category is kept).',
     inputSchema: schema({ id: { type: 'integer' }, ...workout, sport: { type: 'string', enum: [...workout.sport.enum, 'Triathlon'], description: 'Sport' } }, ['id', 'date', 'name', 'sport', 'steps']),
     annotations: { readOnlyHint: false, destructiveHint: true },
     run: async (env, a) => {
       const { category } = await onlyWorkout(env, a.id);
-      if (a.sport === 'Triathlon' && category === 'WORKOUT') throw new Error('Triathlon : réservé aux courses');
+      if (a.sport === 'Triathlon' && category === 'WORKOUT') throw new Error('Triathlon is only valid for races');
       return api(env, `/events/${a.id}`, 'PUT', event(a, category));
     },
   },
   {
     name: 'delete_workout',
-    description: 'Supprime une séance ou une course prévue.',
+    description: 'Delete a planned workout or race.',
     inputSchema: schema({ id: { type: 'integer' } }, ['id']),
     annotations: { readOnlyHint: false, destructiveHint: true },
     run: async (env, a) => {
@@ -184,12 +184,12 @@ export async function handleMcp(request, env) {
   if (method === 'tools/list') return reply({ tools: tools.map(({ run, ...t }) => t) });
   if (method === 'tools/call') {
     const tool = tools.find((t) => t.name === params.name);
-    if (!tool) return fail(-32602, 'Outil inconnu');
+    if (!tool) return fail(-32602, 'Unknown tool');
     try {
       return reply({ content: [{ type: 'text', text: compact(await tool.run(env, params.arguments ?? {})) }] });
     } catch (e) {
       return reply({ content: [{ type: 'text', text: e.message }], isError: true });
     }
   }
-  return fail(-32601, 'Méthode inconnue');
+  return fail(-32601, 'Unknown method');
 }

@@ -1,7 +1,7 @@
 import { OAuthProvider, AuthorizationError } from '@cloudflare/workers-oauth-provider';
 import { handleMcp } from './mcp.js';
 
-// Seul Claude peut recevoir un jeton.
+// Only Claude can receive a token.
 const ALLOWED_REDIRECT_HOSTS = ['claude.ai', 'claude.com'];
 const MAX_FAILURES = 5;
 const WINDOW_SECONDS = 900;
@@ -19,34 +19,34 @@ async function samePassword(a, b) {
 async function authorize(request, env) {
   const oauth = env.OAUTH_PROVIDER;
   if (!env.MCP_PASSWORD || env.MCP_PASSWORD.length < 20) {
-    return text('MCP_PASSWORD manquant ou trop court (20 caractères minimum).', 500);
+    return text('MCP_PASSWORD is missing or too short (20 characters minimum).', 500);
   }
   if (request.method === 'GET') {
     const auth = await oauth.parseAuthRequest(request);
     const details = await oauth.describeConsent(auth);
-    if (!ALLOWED_REDIRECT_HOSTS.includes(details.redirectHost)) return text('Application non autorisée.', 403);
+    if (!ALLOWED_REDIRECT_HOSTS.includes(details.redirectHost)) return text('Application not allowed.', 403);
     const consent = await oauth.beginConsent(auth);
     consent.headers.set('Content-Type', 'text/html; charset=utf-8');
     return new Response(`<!doctype html><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Connexion Garmin MCP</title>
-<h1>Autoriser ${escape(details.clientName)} ?</h1>
-<p>L'accès sera envoyé à <strong>${escape(details.redirectHost)}</strong>.</p>
+<title>Garmin MCP sign-in</title>
+<h1>Authorize ${escape(details.clientName)}?</h1>
+<p>Access will be sent to <strong>${escape(details.redirectHost)}</strong>.</p>
 <form method="post">
 <input type="hidden" name="handle" value="${escape(consent.handle)}">
-<p><label>Mot de passe <input type="password" name="password" required></label></p>
-<button>Autoriser</button></form>`, { headers: consent.headers });
+<p><label>Password <input type="password" name="password" required></label></p>
+<button>Authorize</button></form>`, { headers: consent.headers });
   }
-  if (request.method !== 'POST') return text('Méthode non autorisée.', 405);
+  if (request.method !== 'POST') return text('Method not allowed.', 405);
 
   const key = `fail:${request.headers.get('CF-Connecting-IP') ?? 'local'}`;
   const failures = Number(await env.OAUTH_KV.get(key)) || 0;
-  if (failures >= MAX_FAILURES) return text('Trop de tentatives. Réessayez dans 15 minutes.', 429);
+  if (failures >= MAX_FAILURES) return text('Too many attempts. Try again in 15 minutes.', 429);
 
   const form = await request.formData();
   if (!(await samePassword(String(form.get('password') ?? ''), env.MCP_PASSWORD))) {
     await env.OAUTH_KV.put(key, String(failures + 1), { expirationTtl: WINDOW_SECONDS });
-    return text('Mot de passe incorrect. Revenez en arrière et réessayez.', 401);
+    return text('Wrong password. Go back and try again.', 401);
   }
   const approved = await oauth.approveConsent(request, String(form.get('handle')), { scope: ['mcp'] });
   const { redirectTo } = await oauth.completeAuthorization({
@@ -66,7 +66,7 @@ const pages = {
     try {
       return await authorize(request, env);
     } catch (e) {
-      if (e instanceof AuthorizationError) return text(`Demande invalide : ${e.description}`, 400);
+      if (e instanceof AuthorizationError) return text(`Invalid request: ${e.description}`, 400);
       throw e;
     }
   },
