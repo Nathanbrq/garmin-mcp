@@ -41,6 +41,37 @@ Everyone deploys **their own copy**, with their own keys. No data goes through t
 - 5 wrong passwords block the IP address for 15 minutes (approximate limit).
 - The API key gives access to your whole Intervals.icu account. To cut off access, regenerate it.
 
+## Example prompts: daily briefing
+In Claude, ask to create a scheduled task (for example every day at 7:30, with your time zone) and paste this.
+Replace the parts in [brackets]. The connector must be enabled for the task.
+
+```text
+You are my [triathlon] coach. Send me my morning briefing, short and readable on a phone.
+
+Source: my Garmin connector (Intervals.icu). If it is unavailable or returns an error, say so and never make up data.
+
+Read current values every time, without assuming any: weight (latest wellness entry, otherwise profile), FTP
+(profile), running level (best paces over the last 90 days), races and goals (calendar, next 12 months),
+wellness over the last 14 days, activities over the last 7 days, planned workouts from yesterday to 2 days ahead.
+
+My sleep goal: at least [7] hours. My constraints: [e.g. no lunchtime run on some weeks].
+
+1. Status: last night's sleep, HRV and resting HR against my 14-day median, fitness (ctl), fatigue (atl).
+   One-line verdict: green, amber or red. If last night has not synced yet, say so. Ignore obvious outliers.
+2. Yesterday: planned versus done.
+3. Today's workout(s) with targets, or say there is none.
+4. If sleep is under 6 h, HRV clearly below the median, resting HR up 5 bpm or fatigue far above fitness,
+   suggest a lighter version. NEVER change the calendar without my approval.
+5. Today's fueling and hydration around the workouts.
+6. SUNDAYS ONLY: weekly review (volume and load per sport, planned versus done, average sleep, fatigue trend)
+   and suggestions for next week, to approve before any change.
+
+End by asking whether I have any pain or discomfort. This is not medical advice.
+```
+
+One-off questions work too: "How tired am I today?", "What time can I expect at my next race?",
+"Plan my next week and show it to me before adding it to the calendar."
+
 ## Updating
 Your copy does not update by itself. To get the latest code, open the **Actions** tab of your repository,
 choose **Sync upstream** and click **Run workflow** (GitHub only). It replaces `src/`, `test/` and the
