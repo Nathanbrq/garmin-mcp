@@ -8,7 +8,7 @@ const range = {
 const workout = {
   date: { type: 'string', description: 'Date prévue AAAA-MM-JJ' },
   name: { type: 'string', description: 'Nom de la séance' },
-  sport: { type: 'string', enum: ['Run', 'Ride', 'Swim'], description: 'Sport' },
+  sport: { type: 'string', enum: ['Run', 'Ride', 'Swim', 'WeightTraining'], description: 'Sport (WeightTraining = musculation)' },
   steps: {
     type: 'string',
     description:
@@ -138,7 +138,7 @@ const tools = [
   {
     name: 'update_workout',
     description: 'Remplace une séance ou une course prévue (la catégorie est conservée).',
-    inputSchema: schema({ id: { type: 'integer' }, ...workout, sport: raceSport }, ['id', 'date', 'name', 'sport', 'steps']),
+    inputSchema: schema({ id: { type: 'integer' }, ...workout, sport: { type: 'string', enum: [...workout.sport.enum, 'Triathlon'], description: 'Sport' } }, ['id', 'date', 'name', 'sport', 'steps']),
     annotations: { readOnlyHint: false, destructiveHint: true },
     run: async (env, a) => {
       const { category } = await onlyWorkout(env, a.id);
