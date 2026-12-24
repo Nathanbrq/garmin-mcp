@@ -1,0 +1,29 @@
+# Manual update from the original project. Never runs unless you start it.
+name: Sync upstream
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    if: github.repository != 'Nathanbrq/garmin-mcp'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Copy the latest code (your wrangler.jsonc is kept)
+        run: |
+          set -euo pipefail
+          up="$RUNNER_TEMP/upstream"
+          git clone --depth 1 https://github.com/Nathanbrq/garmin-mcp.git "$up"
+          rm -rf src test
+          cp -R "$up/src" "$up/test" .
+          cp "$up/package.json" "$up/package-lock.json" .
+      - name: Commit and push if something changed
+        run: |
+          git add -A src test package.json package-lock.json
+          if git diff --cached --quiet; then echo "Already up to date."; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Sync upstream"
+          git push

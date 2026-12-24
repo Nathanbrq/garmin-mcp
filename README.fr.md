@@ -42,7 +42,11 @@ Chacun déploie **sa propre copie**, avec ses propres clés. Aucune donnée ne p
 - La clé API donne accès à tout votre compte Intervals.icu. Pour couper l'accès, régénérez-la.
 
 ## Mise à jour
-Le bouton crée une copie indépendante : les évolutions de ce dépôt ne sont pas reprises automatiquement.
+Votre copie ne se met pas à jour toute seule. Pour récupérer la dernière version, ouvrez l'onglet **Actions**
+de votre dépôt, choisissez **Sync upstream** puis **Run workflow** (GitHub uniquement). Cela remplace `src/`,
+`test/` et les fichiers `package` : vos modifications à ces endroits sont perdues. Votre `wrangler.jsonc` et
+vos secrets sont conservés. Si le workflow est absent, copiez `.github/workflows/sync-upstream.yml` de ce
+dépôt dans le vôtre.
 
 ## Développement
 `npm install && npm test` (test de bout en bout avec un faux Intervals.icu).

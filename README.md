@@ -42,7 +42,10 @@ Everyone deploys **their own copy**, with their own keys. No data goes through t
 - The API key gives access to your whole Intervals.icu account. To cut off access, regenerate it.
 
 ## Updating
-The button creates an independent copy: later changes to this repository are not pulled automatically.
+Your copy does not update by itself. To get the latest code, open the **Actions** tab of your repository,
+choose **Sync upstream** and click **Run workflow** (GitHub only). It replaces `src/`, `test/` and the
+`package` files, so your own changes there are lost. Your `wrangler.jsonc` and secrets are kept.
+If the workflow is missing, copy `.github/workflows/sync-upstream.yml` from this repository into yours.
 
 ## Development
 `npm install && npm test` (end-to-end test against a fake Intervals.icu).
